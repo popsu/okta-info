@@ -8,6 +8,7 @@ Query Okta API for
 2) All users in the given group
 3) Difference of 2 groups
 4) Rules related to a group
+5) Groups shared by all of the given users
 
 ## Installation
 
@@ -59,6 +60,12 @@ OKTA_INFO_API_TOKEN=<your-api-token>
 
     ```shell
     okta-info userid <user-id>
+    ```
+
+6. Query groups that all of the given users are in (at least two users):
+
+    ```shell
+    okta-info shared-groups <user.name-1> <user.name-2> ...
     ```
 
 ## Deprovisioned users

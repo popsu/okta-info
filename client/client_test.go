@@ -59,3 +59,53 @@ func TestParseGroupRuleExpression(t *testing.T) {
 		})
 	}
 }
+
+func TestIntersectGroupNames(t *testing.T) {
+	testCases := []struct {
+		name         string
+		groupsByUser [][]string
+		expected     []string
+	}{
+		{
+			name:         "no users",
+			groupsByUser: nil,
+			expected:     []string{},
+		},
+		{
+			name:         "single user returns all their groups sorted",
+			groupsByUser: [][]string{{"b", "a"}},
+			expected:     []string{"a", "b"},
+		},
+		{
+			name: "three users share one group",
+			groupsByUser: [][]string{
+				{"all", "team-a", "vpn"},
+				{"all", "team-b", "vpn"},
+				{"all", "team-c"},
+			},
+			expected: []string{"all"},
+		},
+		{
+			name: "no shared group",
+			groupsByUser: [][]string{
+				{"team-a"},
+				{"team-b"},
+			},
+			expected: []string{},
+		},
+		{
+			name: "user without groups yields nothing",
+			groupsByUser: [][]string{
+				{"team-a"},
+				{},
+			},
+			expected: []string{},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, intersectGroupNames(tc.groupsByUser))
+		})
+	}
+}

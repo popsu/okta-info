@@ -64,10 +64,82 @@ func (oi *OIClient) PrintUserEmailByID(userID string) error {
 }
 
 func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
+	userID, err := oi.findUserID(wantUserName)
+	if err != nil {
+		return err
+	}
+
+	if userID == "" {
+		fmt.Println("User not found")
+		return nil
+	}
+
+	groupNames, err := oi.listGroupNamesForUser(userID)
+	if err != nil {
+		return err
+	}
+
+	for _, group := range groupNames {
+		fmt.Println(group)
+	}
+
+	return nil
+}
+
+// PrintSharedGroups prints the groups that every given user is a member of.
+func (oi *OIClient) PrintSharedGroups(userNames []string) error {
+	groupsPerUser := make([][]string, 0, len(userNames))
+
+	for _, userName := range userNames {
+		userID, err := oi.findUserID(userName)
+		if err != nil {
+			return err
+		}
+
+		// A missing user would silently make the intersection look empty or too wide.
+		if userID == "" {
+			return fmt.Errorf("user not found: %s", userName)
+		}
+
+		groupNames, err := oi.listGroupNamesForUser(userID)
+		if err != nil {
+			return err
+		}
+
+		groupsPerUser = append(groupsPerUser, groupNames)
+	}
+
+	for _, group := range intersectGroupNames(groupsPerUser) {
+		fmt.Println(group)
+	}
+
+	return nil
+}
+
+// intersectGroupNames returns the sorted group names present in every given list.
+func intersectGroupNames(groupsPerUser [][]string) []string {
+	if len(groupsPerUser) == 0 {
+		return []string{}
+	}
+
+	shared := groupsPerUser[0]
+	for _, groups := range groupsPerUser[1:] {
+		shared = lo.Intersect(shared, groups)
+	}
+
+	shared = lo.Uniq(shared)
+	sort.Strings(shared)
+
+	return shared
+}
+
+// findUserID returns the ID of the user matching the given user name or email.
+// It returns an empty string when no user matches.
+func (oi *OIClient) findUserID(wantUserName string) (string, error) {
 	filter := query.NewQueryParams(query.WithQ(wantUserName))
 	users, resp, err := oi.c.User.ListUsers(oi.ctx, filter)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	allUsers := users
@@ -75,7 +147,7 @@ func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
 		var nextUsers []*okta.User
 		resp, err = resp.Next(oi.ctx, &nextUsers)
 		if err != nil {
-			return err
+			return "", err
 		}
 		allUsers = append(allUsers, nextUsers...)
 	}
@@ -101,14 +173,14 @@ func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
 		}
 	}
 
-	if userID == "" {
-		fmt.Println("User not found")
-		return nil
-	}
+	return userID, nil
+}
 
+// listGroupNamesForUser returns the sorted names of the groups the user is in.
+func (oi *OIClient) listGroupNamesForUser(userID string) ([]string, error) {
 	groups, resp, err := oi.c.User.ListUserGroups(oi.ctx, userID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	allGroups := groups
@@ -116,7 +188,7 @@ func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
 		var nextGroups []*okta.Group
 		resp, err = resp.Next(oi.ctx, &nextGroups)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		allGroups = append(allGroups, nextGroups...)
 	}
@@ -124,18 +196,12 @@ func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
 	foundGroups := make([]string, 0, len(allGroups))
 
 	for _, group := range allGroups {
-		groupName := group.Profile.Name
-
-		foundGroups = append(foundGroups, groupName)
+		foundGroups = append(foundGroups, group.Profile.Name)
 	}
 
 	sort.Strings(foundGroups)
 
-	for _, group := range foundGroups {
-		fmt.Println(group)
-	}
-
-	return nil
+	return foundGroups, nil
 }
 
 func (oi *OIClient) GetUsersInGroup(wantGroupName string) ([]string, error) {
