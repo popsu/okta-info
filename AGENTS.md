@@ -1,6 +1,6 @@
 # Agent Instructions
 
-## Bump Go Modules, Open PR, Merge, and Release
+## Bump Go Modules, Open PR, and Merge
 
 When asked to bump/update Go modules, follow these steps:
 
@@ -35,28 +35,27 @@ gh pr create --title "chore: bump go packages" --body "..."
 gh pr merge <number> --squash --delete-branch
 ```
 
-### 4. Tag and release
+### 4. Release
 
-Releases are driven by pushing a semver tag. The goreleaser GitHub Actions workflow (`.github/workflows/goreleaser.yaml`) triggers on `v*` tags and builds binaries automatically.
+Do not create tags or releases by hand for normal merges.
 
-- Check the latest existing tag: `git tag --sort=-v:refname | head -1`
-- Increment the **patch** version (e.g. `v0.7.3` → `v0.7.4`). Use minor/major bump only if explicitly requested.
-- Create an **annotated** tag and push it:
+Every push to `main` triggers the [release workflow](.github/workflows/goreleaser.yaml).
+It patch-bumps the latest stable `vMAJOR.MINOR.PATCH` tag, publishes a GitHub
+release, and runs GoReleaser. Release runs are serialized so close merges get
+distinct ordered versions.
 
-```sh
-git tag -a v0.X.Y -m "v0.X.Y"
-git push origin v0.X.Y
-```
-
-- Wait for the goreleaser workflow to complete (~2 minutes), then verify:
+After merge, verify the new release:
 
 ```sh
-gh run list --limit 1
-gh release view v0.X.Y
+gh run list --workflow=goreleaser.yaml --limit 1
+gh release list --limit 1
 ```
+
+Manual `vMAJOR.MINOR.PATCH` tag pushes remain supported for exceptional cases.
 
 ### Conventions
 
-- Versioning: semver (`vMAJOR.MINOR.PATCH`), default to patch bump for dependency updates.
+- Versioning: semver (`vMAJOR.MINOR.PATCH`), default to patch bump on each main push.
 - Commit style: conventional commits (`chore:`, `feat:`, `fix:`, etc.).
-- The goreleaser workflow `go-version` in `.github/workflows/goreleaser.yaml` may need updating if the Go version in `go.mod` was bumped beyond what's set there.
+- Go version comes from `go.mod` via `go-version-file` in the release workflow.
+  Bump `go` in `go.mod` when a newer toolchain is required; no separate workflow pin.

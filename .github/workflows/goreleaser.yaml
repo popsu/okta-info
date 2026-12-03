@@ -1,38 +1,129 @@
-name: goreleaser
+name: release
 
 on:
   push:
-    # run only against tags
+    branches:
+      - main
     tags:
       - 'v*'
 
-permissions:
-  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+permissions: {}
+
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Resolve release version
+        id: release
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Expected a stable semantic-version tag, got: $REF_NAME" >&2
+              exit 1
+            fi
+            tag="$REF_NAME"
+            version="${tag#v}"
+          else
+            tag="$(
+              git tag --points-at HEAD |
+                awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { print }' |
+                sort -V |
+                awk 'END { print }'
+            )"
+
+            if [[ -n "$tag" ]]; then
+              version="${tag#v}"
+              echo "Reusing $tag already at HEAD"
+            else
+              latest="$(
+                git tag --list |
+                  awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ { print }' |
+                  sort -V |
+                  awk 'END { print }'
+              )"
+
+              if [[ -n "$latest" ]]; then
+                latest_commit="$(git rev-parse "${latest}^{commit}")"
+                head_commit="$(git rev-parse HEAD)"
+                if [[ "$latest_commit" != "$head_commit" ]] &&
+                  git merge-base --is-ancestor "$head_commit" "$latest_commit"
+                then
+                  echo "Refusing to release stale commit: $latest already contains $head_commit" >&2
+                  exit 1
+                fi
+              fi
+
+              latest="${latest:-v0.0.0}"
+              version="${latest#v}"
+              IFS=. read -r major minor patch <<< "$version"
+              version="${major}.${minor}.$((patch + 1))"
+              tag="v${version}"
+            fi
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Git tag
+        if: github.ref_type == 'branch'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          draft="$(
+            gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null ||
+              true
+          )"
+
+          if [[ -z "$draft" ]]; then
+            gh release create "$TAG" \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes \
+              --latest
+          elif [[ "$draft" == "true" ]]; then
+            gh release edit "$TAG" --draft=false --latest
+          else
+            echo "$TAG is already published"
+          fi
+
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v5
         with:
-          go-version: 1.27.4
+          go-version-file: go.mod
 
       - name: Run tests
         run: go test -v ./...
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v4
+        uses: goreleaser/goreleaser-action@v6
         with:
-          # either 'goreleaser' (default) or 'goreleaser-pro'
           distribution: goreleaser
-          version: latest
+          version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Your GoReleaser Pro key, if you are using the 'goreleaser-pro' distribution
-          # GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
