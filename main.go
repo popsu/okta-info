@@ -23,6 +23,7 @@ func printHelp() {
 	fmt.Println("Subcommands:")
 	fmt.Println("  group <group name> - print users in a group")
 	fmt.Println("  user <user name> - print groups for a user")
+	fmt.Println("  shared-groups <user1> <user2> ... - print groups that all the given users are in")
 	fmt.Println("  userid <user id> - print user email for a user ID")
 	fmt.Println("  diff <group1,group2> <group3,group4> - print users in any of groups 1 or 2 but not in groups 3 or 4")
 	fmt.Println("  rule [name/group] <rule name/group name> - print rules matching the search string or print group rules for a group")
@@ -67,6 +68,13 @@ func run() error {
 		return oic.PrintUsersInGroups(groups)
 	case "user":
 		return oic.PrintGroupsForUser(os.Args[2])
+	case "shared-groups":
+		if len(os.Args) < 4 {
+			printHelp()
+			os.Exit(1)
+		}
+
+		return oic.PrintSharedGroups(os.Args[2:])
 	case "userid":
 		return oic.PrintUserEmailByID(os.Args[2])
 	case "diff":

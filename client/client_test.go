@@ -59,3 +59,96 @@ func TestParseGroupRuleExpression(t *testing.T) {
 		})
 	}
 }
+
+func TestIntersectGroupNames(t *testing.T) {
+	testCases := []struct {
+		name         string
+		groupsByUser [][]string
+		expected     []string
+	}{
+		{
+			name:         "no users",
+			groupsByUser: nil,
+			expected:     []string{},
+		},
+		{
+			name:         "single user returns all their groups sorted",
+			groupsByUser: [][]string{{"b", "a"}},
+			expected:     []string{"a", "b"},
+		},
+		{
+			name: "three users share one group",
+			groupsByUser: [][]string{
+				{"all", "team-a", "vpn"},
+				{"all", "team-b", "vpn"},
+				{"all", "team-c"},
+			},
+			expected: []string{"all"},
+		},
+		{
+			name: "no shared group",
+			groupsByUser: [][]string{
+				{"team-a"},
+				{"team-b"},
+			},
+			expected: []string{},
+		},
+		{
+			name: "user without groups yields nothing",
+			groupsByUser: [][]string{
+				{"team-a"},
+				{},
+			},
+			expected: []string{},
+		},
+		{
+			name: "duplicate groups within a user list are uniqued",
+			groupsByUser: [][]string{
+				{"a", "a", "b"},
+				{"a", "b"},
+			},
+			expected: []string{"a", "b"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, intersectGroupNames(tc.groupsByUser))
+		})
+	}
+}
+
+func TestUniqueUserNames(t *testing.T) {
+	testCases := []struct {
+		name     string
+		input    []string
+		expected []string
+	}{
+		{
+			name:     "empty",
+			input:    nil,
+			expected: []string{},
+		},
+		{
+			name:     "no duplicates",
+			input:    []string{"alice", "bob"},
+			expected: []string{"alice", "bob"},
+		},
+		{
+			name:     "exact duplicates keep first-seen order",
+			input:    []string{"alice", "bob", "alice"},
+			expected: []string{"alice", "bob"},
+		},
+		{
+			name:     "case-insensitive duplicates keep first casing",
+			input:    []string{"Alice", "bob", "alice", "BOB"},
+			expected: []string{"Alice", "bob"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, uniqueUserNames(tc.input))
+		})
+	}
+}
