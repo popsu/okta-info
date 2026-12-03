@@ -8,7 +8,8 @@ Query Okta API for
 2) All users in the given group
 3) Difference of 2 groups
 4) Rules related to a group
-5) Groups shared by all of the given users
+5) User email by user ID
+6) Groups shared by all of the given users
 
 ## Installation
 

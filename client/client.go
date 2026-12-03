@@ -88,6 +88,7 @@ func (oi *OIClient) PrintGroupsForUser(wantUserName string) error {
 
 // PrintSharedGroups prints the groups that every given user is a member of.
 func (oi *OIClient) PrintSharedGroups(userNames []string) error {
+	userNames = uniqueUserNames(userNames)
 	groupsPerUser := make([][]string, 0, len(userNames))
 
 	for _, userName := range userNames {
@@ -114,6 +115,12 @@ func (oi *OIClient) PrintSharedGroups(userNames []string) error {
 	}
 
 	return nil
+}
+
+// uniqueUserNames returns user names with case-insensitive duplicates removed,
+// preserving first-seen order and original casing.
+func uniqueUserNames(userNames []string) []string {
+	return lo.UniqBy(userNames, strings.ToLower)
 }
 
 // intersectGroupNames returns the sorted group names present in every given list.

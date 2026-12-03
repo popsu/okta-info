@@ -101,11 +101,54 @@ func TestIntersectGroupNames(t *testing.T) {
 			},
 			expected: []string{},
 		},
+		{
+			name: "duplicate groups within a user list are uniqued",
+			groupsByUser: [][]string{
+				{"a", "a", "b"},
+				{"a", "b"},
+			},
+			expected: []string{"a", "b"},
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.expected, intersectGroupNames(tc.groupsByUser))
+		})
+	}
+}
+
+func TestUniqueUserNames(t *testing.T) {
+	testCases := []struct {
+		name     string
+		input    []string
+		expected []string
+	}{
+		{
+			name:     "empty",
+			input:    nil,
+			expected: []string{},
+		},
+		{
+			name:     "no duplicates",
+			input:    []string{"alice", "bob"},
+			expected: []string{"alice", "bob"},
+		},
+		{
+			name:     "exact duplicates keep first-seen order",
+			input:    []string{"alice", "bob", "alice"},
+			expected: []string{"alice", "bob"},
+		},
+		{
+			name:     "case-insensitive duplicates keep first casing",
+			input:    []string{"Alice", "bob", "alice", "BOB"},
+			expected: []string{"Alice", "bob"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, uniqueUserNames(tc.input))
 		})
 	}
 }
